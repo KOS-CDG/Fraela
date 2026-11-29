@@ -33,4 +33,22 @@ A phone buzzes at 11:59 and its clock flips to midnight on the song's first chor
 - The phone-speaker versions are the song's first 10 s and the 16 s from 216 s, filtered with `highpass=f=480,highpass=f=480,lowpass=f=3600,lowpass=f=3600,equalizer=f=1700:t=q:w=1.1:g=5,acompressor=threshold=0.08:ratio=3:attack=4:release=90:makeup=2`, mono at 16 kHz.
 - The fire, crackle, fireworks, sparkler, footstep, impact, pop, riser, whoosh and sparkle sounds were generated with ElevenLabs for this film. The heartbeat, phone buzz, tap, flip clock, stamp and pen sounds are synthesised by `../tools/synth_film_sfx.py`. The shutter, chime, whip and paper sounds come from remotion.media.
 
+## Japan edit: the Fraela Line
+
+A one-minute 9:16 edit of Fraela's Japan trip (17-23 November 2026) to "Electric Love" by BØRNS, in `src/japan/` (composition `FraelaJapan`).
+
+```
+npm run render:japan   # writes out/fraela-japan-electric-love.mp4 and out/fraela-japan-mix.wav
+# then limit the mix to -1.5 dBFS and make the 52 MB copy to share:
+ffmpeg -i out/fraela-japan-electric-love.mp4 -i out/fraela-japan-mix.wav -map 0:v -map 1:a \
+  -af "alimiter=limit=0.84:attack=2:release=80:level=disabled" \
+  -c:v libx264 -crf 21 -preset slow -c:a aac -b:a 320k -movflags +faststart out/fraela-japan-share.mp4
+```
+
+- The idea: each outfit in FRAELA_JAPAN_By_Outfit.pdf is a station on an invented pink train line, FR01 Narita to FR08 Senso-ji. Her pass taps a ticket gate (pi!) and the gates open on the groove, a station sign pulls in like a train at each new outfit (with a platform ding-dong), a line map along the top tracks where she is, and at the end the whole line lights up and folds into a neon heart: 次は、あなたと。 Next stop: anywhere with you. Japan only: the birthday lunch photo (outfit 09) was taken in the Philippines and is left out.
+- Timing: the song is a steady 119.88 BPM, so a beat is 15.015 frames; scenes and cuts are placed by film beat (`src/japan/timeline.ts`, `kit/Cut.tsx`). The music edit (`../tools/build_japan_music.py`) plays bars 2-9, jumps to bars 22-41 (the build and the first chorus) and then to the song's own ending, with 30 ms equal-power crossfades on bar lines whose chords and sound match. The chorus drops on beat 56 (Tokyo) and is loudest from beat 88 (the kimono spin). No lyrics appear on screen.
+- Pictures: `src/japan/photos.json` lists the PDF pages used, and `../tools/build_japan_photos.py` writes them to `photos/` as webp. `clips/kimono.mp4` is Dhale's vidfrae.mov from 9 to 17 s, graded; `clips/shibuya.mp4` is the Shibuya crossing clip. Japanese text uses M PLUS Rounded 1c, loaded only in the chunks the edit needs (`../tools/build_japan_fonts.mjs` writes `fonts.ts`; run it again after changing any Japanese text).
+- Motion: anime.js times the station signs, polaroids, stickers, lanterns, the omikuji, the neon torii and the end card; shot entrances (whips, flips, punches, drops) and particles are formulas of the frame in `kit/Photo.tsx` and `kit/Decor.tsx`.
+- Sound: every effect is cued by film beat in `src/japan/FraelaJapan.tsx`. Gate, chime, taiko, furin, music box, crosswalk, boing, popper, ship horn, glitch, plane and wand are synthesised by `../tools/synth_japan_sfx.py`; the street sound is from the Shibuya clip; the rest are the film's own effects in `src/audio/`. The music sits at 0.7 under the effects, and a limiter after rendering catches the few transient peaks (the mix measures -13 LUFS, -1.4 dBTP). "Electric Love" is a commercial recording used for this personal gift only.
+
 Remotion is free for individuals and small teams. See its [license](https://github.com/remotion-dev/remotion/blob/main/LICENSE.md).

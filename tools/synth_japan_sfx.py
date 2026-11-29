@@ -3,8 +3,9 @@ import numpy as np
 
 # Sound effects for the Japan edit, synthesised from scratch: a plane fly-by,
 # a taiko hit, a wind chime, a music-box twinkle, the chirp of a Tokyo
-# crosswalk, a cartoon boing, a party popper, a ship's horn, a neon glitch,
-# a ticket gate, a station chime and a magic-wand sweep. Deterministic (seeded).
+# crosswalk, a ship's horn, a neon glitch,
+# a ticket gate, a station chime, a magic-wand sweep and a split-flap
+# departures board. Deterministic (seeded).
 #
 #   python3 -I tools/synth_japan_sfx.py video/src/japan/audio
 SR = 48000
@@ -124,25 +125,6 @@ for k in range(4):
     place(x, chirp(3200, 2300, 0.08), k * 0.3 + 0.11, 0.85)
 save('crosswalk', x, -7.0)
 
-# Boing: a sprung cartoon wobble that rises and settles.
-dur = 0.65
-tt = t(dur)
-f = 180 + 260 * (1 - np.exp(-tt / 0.06)) + 40 * np.sin(2 * np.pi * 16 * tt) * np.exp(-tt / 0.25)
-x = np.sin(2 * np.pi * np.cumsum(f) / SR) * env(len(tt), 0.004, 0.22)
-x = x + 0.3 * np.sin(2 * 2 * np.pi * np.cumsum(f) / SR) * env(len(tt), 0.004, 0.12)
-save('boing', x, -4.0)
-
-# Party popper: a sharp crack, then paper confetti rustling down.
-x = np.zeros(int(1.4 * SR))
-n = int(0.08 * SR)
-place(x, hp(rng.standard_normal(n), 500) * env(n, 0.0003, 0.012), 0.0)
-place(x, lp(rng.standard_normal(n), 300) * env(n, 0.0005, 0.03) * 1.2, 0.0)
-m = int(1.2 * SR)
-rust = hp(rng.standard_normal(m), 2500) * (rng.random(m) < 0.03) * 3
-rust = lp(rust, 7000) * env(m, 0.05, 0.45)
-place(x, rust * 0.35, 0.05)
-save('popper', x, -2.5)
-
 # Ship horn: the Hakone sightseeing ship, two low reedy tones a fifth apart.
 dur = 1.7
 tt = t(dur)
@@ -189,3 +171,15 @@ for i in range(18):
     place(x, bell(f, partials, 0.6, 0.18), i * 0.032 + rng.uniform(0, 0.008), 0.5 + 0.5 * np.sin(np.pi * i / 18))
 air = hp(rng.standard_normal(len(x)), 6000) * env(len(x), 0.35, 0.3) * 0.08
 save('wand', x + air, -5.0)
+
+# Split-flap board: a clatter of plastic flaps settling, fast at first and
+# slowing down, with a soft thump under each click.
+x = np.zeros(int(0.6 * SR))
+at = 0.0
+for i in range(16):
+    n = int(0.012 * SR)
+    click = hp(rng.standard_normal(n), 1800) * env(n, 0.0005, 0.0025)
+    thump = lp(rng.standard_normal(n), 400) * env(n, 0.0005, 0.004) * 0.6
+    place(x, (click + thump) * (1.0 - i / 22), at)
+    at += 0.012 + i * 0.0021 + rng.uniform(0, 0.004)
+save('flaps', x, -4.0)

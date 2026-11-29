@@ -20,7 +20,8 @@ export type Enter =
   | "zoomIn"
   | "twirl"
   | "drop"
-  | "dark";
+  | "dark"
+  | "bloom";
 
 // Motion for the first few frames of a shot: a transform, a blur and a flash.
 // A whip pans in with a second copy of the photo trailing it (`ghost`) and a
@@ -40,9 +41,9 @@ export const useEnter = (enter: Enter): Motion => {
   switch (enter) {
     case "punch":
       return {
-        transform: `scale(${1.16 - 0.16 * k(6)})`,
-        flash: interpolate(f, [0, 5], [0.55, 0], clamp),
-        filter: "none",
+        transform: `scale(${1.14 - 0.14 * k(6)})`,
+        flash: interpolate(f, [0, 4], [0.28, 0], clamp),
+        filter: f < 6 ? `brightness(${1.45 - 0.45 * k(6)}) blur(${Math.max(0, 6 - f * 2)}px)` : "none",
       };
     case "whipL":
     case "whipR": {
@@ -70,9 +71,9 @@ export const useEnter = (enter: Enter): Motion => {
       };
     case "zoomIn":
       return {
-        transform: `scale(${2.2 - 1.2 * k(8)})`,
-        flash: interpolate(f, [0, 6], [0.35, 0], clamp),
-        filter: f < 6 ? `blur(${(1 - k(6)) * 14}px)` : "none",
+        transform: `scale(${1.9 - 0.9 * k(9)})`,
+        flash: interpolate(f, [0, 6], [0.25, 0], clamp),
+        filter: f < 8 ? `blur(${(1 - k(8)) * 18}px) brightness(${1.35 - 0.35 * k(8)})` : "none",
       };
     case "twirl":
       return {
@@ -88,6 +89,12 @@ export const useEnter = (enter: Enter): Motion => {
       });
       return { transform: `translateY(${y}px)`, flash: 0, filter: "none", backdrop: f < 9 };
     }
+    case "bloom":
+      return {
+        transform: `scale(${1.12 - 0.12 * k(14)})`,
+        flash: interpolate(f, [0, 12], [0.85, 0], clamp),
+        filter: f < 14 ? `brightness(${1.9 - 0.9 * k(14)}) blur(${(1 - k(12)) * 18}px)` : "none",
+      };
     case "dark":
       return {
         transform: "none",
@@ -99,13 +106,42 @@ export const useEnter = (enter: Enter): Motion => {
   }
 };
 
-// A full-frame photo for one cut: it arrives with `enter` and drifts from
-// zoom[0] to zoom[1] over the cut (a slow push or pull).
+// How a shot leaves during its tail, under the next shot's entrance: it
+// whips away in the direction the next shot comes from, or pushes in and
+// darkens so the next one pops.
+const useExit = (next: Enter | undefined): { transform: string; filter: string } => {
+  const f = useCurrentFrame();
+  const { duration, tail } = useCut();
+  const e = f - (duration - tail);
+  if (!next || tail <= 0 || e < 0) {
+    return { transform: "none", filter: "none" };
+  }
+  const k = interpolate(e, [0, 5], [0, 1], { ...clamp, easing: Easing.in(Easing.cubic) });
+  switch (next) {
+    case "whipR":
+      return { transform: `translateX(${-1080 * k}px)`, filter: `blur(${k * 30}px)` };
+    case "whipL":
+      return { transform: `translateX(${1080 * k}px)`, filter: `blur(${k * 30}px)` };
+    case "whipUp":
+      return { transform: `translateY(${-1920 * k}px)`, filter: `blur(${k * 30}px)` };
+    default:
+      return { transform: `scale(${1 + 0.08 * k})`, filter: `brightness(${1 - 0.45 * k}) blur(${k * 6}px)` };
+  }
+};
+
+// A full-frame photo for one cut: it arrives with `enter`, drifts from
+// zoom[0] to zoom[1] over the cut (a slow push or pull) with a slight turn in
+// depth (`tilt` degrees), and leaves with the motion that matches `exit`, the
+// next shot's entrance. `alone` is false when the previous shot is still
+// underneath during this one's entrance, so the entrance needs no fill.
 export const Photo: React.FC<{
   readonly page: number;
   readonly pos?: string;
   readonly zoom?: readonly [number, number];
   readonly enter?: Enter;
+  readonly exit?: Enter;
+  readonly alone?: boolean;
+  readonly tilt?: number;
   readonly drift?: readonly [number, number];
   readonly children?: React.ReactNode;
   readonly style?: React.CSSProperties;
@@ -114,15 +150,20 @@ export const Photo: React.FC<{
   pos = "center 35%",
   zoom = [1.04, 1.12],
   enter = "cut",
+  exit,
+  alone = true,
+  tilt = 0,
   drift = [0, 0],
   children,
   style,
 }) => {
   const f = useCurrentFrame();
-  const { duration } = useCut();
-  const t = interpolate(f, [0, duration], [0, 1], clamp);
-  const scale = zoom[0] + (zoom[1] - zoom[0]) * t;
+  const { duration, tail } = useCut();
+  const t = interpolate(f, [0, duration - tail], [0, 1], clamp);
+  const ease = Easing.inOut(Easing.sin)(t);
+  const scale = zoom[0] + (zoom[1] - zoom[0]) * ease;
   const motion = useEnter(enter);
+  const leave = useExit(exit);
   const img = (
     <Img
       src={photo(page)}
@@ -133,13 +174,13 @@ export const Photo: React.FC<{
         height: "100%",
         objectFit: "cover",
         objectPosition: pos,
-        transform: `translate(${drift[0] * t}px, ${drift[1] * t}px) scale(${scale})`,
+        transform: `perspective(2400px) rotateY(${tilt * (ease - 0.5)}deg) translate(${drift[0] * ease}px, ${drift[1] * ease}px) scale(${scale})`,
       }}
     />
   );
   return (
-    <div style={{ position: "absolute", inset: 0 }}>
-      {motion.backdrop ? (
+    <div style={{ position: "absolute", inset: 0, transform: leave.transform, filter: leave.filter }}>
+      {alone && motion.backdrop ? (
         <Img
           src={photo(page)}
           style={{
@@ -154,33 +195,35 @@ export const Photo: React.FC<{
           }}
         />
       ) : null}
-    <div
-      style={{
-        position: "absolute",
-        inset: 0,
-        transform: motion.transform,
-        filter: motion.filter,
-        ...style,
-      }}
-    >
-      {img}
-      {motion.ghost ? (
-        <div style={{ position: "absolute", inset: 0, transform: `translate(${motion.ghost.x}px, ${motion.ghost.y}px)` }}>
-          {img}
-        </div>
-      ) : null}
-      {children}
-      {motion.flash > 0 ? (
-        <div
-          style={{
-            position: "absolute",
-            inset: 0,
-            backgroundColor: "white",
-            opacity: motion.flash,
-          }}
-        />
-      ) : null}
-    </div>
+      <div
+        style={{
+          position: "absolute",
+          inset: 0,
+          overflow: "hidden",
+          transform: motion.transform,
+          filter: motion.filter,
+          ...style,
+        }}
+      >
+        {img}
+        {alone && motion.ghost ? (
+          <div style={{ position: "absolute", inset: 0, transform: `translate(${motion.ghost.x}px, ${motion.ghost.y}px)` }}>
+            {img}
+          </div>
+        ) : null}
+        {children}
+        {motion.flash > 0 ? (
+          <div
+            style={{
+              position: "absolute",
+              inset: 0,
+              backgroundColor: "rgb(255 244 232)",
+              mixBlendMode: "screen",
+              opacity: motion.flash,
+            }}
+          />
+        ) : null}
+      </div>
     </div>
   );
 };

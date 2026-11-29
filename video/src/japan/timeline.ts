@@ -17,8 +17,9 @@ export const DROP = 56; // first beat of the chorus
 export const PEAK = 88; // the loudest part of the chorus starts
 export const FILM_FRAMES = 1810;
 
-// Chapters by film beat: [first beat, beat after the last].
-// Each outfit in FRAELA_JAPAN_By_Outfit.pdf is one station of the Fraela Line.
+// Chapters by film beat: [first beat, beat after the last]. Each outfit in
+// FRAELA_JAPAN_By_Outfit.pdf gets its place in the trip; the last two
+// chapters fly her home.
 export const CHAPTERS = {
   hook: [0, 4],
   narita: [4, 16],
@@ -27,19 +28,21 @@ export const CHAPTERS = {
   hakone: [44, 56],
   tokyo: [56, 72],
   asakusa: [72, 88],
-  kimono: [88, 112],
-  lastStop: [112, 121],
+  kimono: [88, 104],
+  departures: [104, 112],
+  home: [112, 121],
 } as const;
 
-export const STATIONS = [
-  { no: "01", jp: "成田", en: "NARITA", beat: 4 },
-  { no: "02", jp: "ディズニーシー", en: "TOKYO DISNEYSEA", beat: 16 },
-  { no: "03", jp: "シーの夜", en: "DISNEYSEA AFTER DARK", beat: 32 },
-  { no: "04", jp: "箱根", en: "HAKONE", beat: 44 },
-  { no: "05", jp: "東京", en: "TOKYO", beat: 56 },
-  { no: "06", jp: "上野・浅草", en: "UENO · ASAKUSA", beat: 72 },
-  { no: "07", jp: "おはよう", en: "GOOD MORNING", beat: 82 },
-  { no: "08", jp: "浅草寺", en: "SENSŌ-JI", beat: 86 },
+// The place titles, in the order they appear.
+export const PLACES = [
+  { jp: "成田", en: "NARITA" },
+  { jp: "ディズニーシー", en: "TOKYO DISNEYSEA" },
+  { jp: "シーの夜", en: "DISNEYSEA AFTER DARK" },
+  { jp: "箱根", en: "HAKONE" },
+  { jp: "東京", en: "TOKYO" },
+  { jp: "上野・浅草", en: "UENO · ASAKUSA" },
+  { jp: "おはよう", en: "GOOD MORNING" },
+  { jp: "浅草寺", en: "SENSO-JI" },
 ] as const;
 
 // anime.js times are in milliseconds.

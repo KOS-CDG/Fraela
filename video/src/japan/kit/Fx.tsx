@@ -1,11 +1,9 @@
 import React from "react";
-import { Easing, interpolate, useCurrentFrame } from "remotion";
-import { HEART } from "./Decor";
+import { AbsoluteFill, Easing, random, useCurrentFrame } from "remotion";
+import { CanvasLayer } from "../../lib/Canvas";
+import { makeTrack, smoothThrough, type Point } from "../../lib/track";
 import { Cut, useAt } from "./Cut";
 import { Photo, type Enter } from "./Photo";
-import { PINK_RGB, neon } from "../theme";
-
-const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 
 // ---------- Photo runs ----------
 
@@ -19,6 +17,11 @@ export type Shot = readonly [
   (readonly [number, number])?,
 ];
 
+// Entrances that leave part of the frame uncovered for a few frames; the
+// shot before them stays underneath for TAIL frames and moves out of the way.
+const OVERLAP: readonly Enter[] = ["whipL", "whipR", "whipUp", "flip", "twirl", "drop"];
+const TAIL = 6;
+
 export const Shots: React.FC<{
   readonly shots: readonly Shot[];
   readonly children?: (shot: Shot, i: number) => React.ReactNode;
@@ -26,9 +29,22 @@ export const Shots: React.FC<{
   <>
     {shots.map((shot, i) => {
       const [from, to, page, enter = "cut", pos, zoom] = shot;
+      const next = shots[i + 1];
+      const nextEnter = next && next[0] === to ? (next[3] ?? "cut") : undefined;
+      const tail = nextEnter && OVERLAP.includes(nextEnter) ? TAIL : 0;
+      const prev = shots[i - 1];
+      const covered = Boolean(prev && prev[1] === from && OVERLAP.includes(enter));
       return (
-        <Cut key={`${from}-${page}`} from={from} to={to} name={`p${page}`}>
-          <Photo page={page} enter={enter} pos={pos} zoom={zoom ?? (i % 2 ? [1.14, 1.04] : [1.04, 1.14])}>
+        <Cut key={`${from}-${page}`} from={from} to={to} tail={tail} name={`p${page}`}>
+          <Photo
+            page={page}
+            enter={enter}
+            exit={tail ? nextEnter : undefined}
+            alone={!covered}
+            pos={pos}
+            tilt={i % 2 ? -3 : 3}
+            zoom={zoom ?? (i % 2 ? [1.14, 1.04] : [1.04, 1.14])}
+          >
             {children?.(shot, i)}
           </Photo>
         </Cut>
@@ -58,159 +74,159 @@ export const useBeats = () => {
   };
 };
 
-// ---------- Heart iris ----------
+// ---------- Light ----------
 
-const HEART_URL = `url("data:image/svg+xml;utf8,${encodeURIComponent(
-  `<svg xmlns='http://www.w3.org/2000/svg' viewBox='-10.5 -12.5 21 19'><path d='${HEART}' fill='black'/></svg>`,
-)}")`;
-
-// The shot opens through a heart that pops, hangs for a moment and then
-// swells past the edges of the frame, from (cx, cy).
-export const HeartIris: React.FC<{
-  readonly cx?: number;
-  readonly cy?: number;
-  readonly length?: number;
-  readonly children: React.ReactNode;
-}> = ({ cx = 540, cy = 900, length = 20, children }) => {
-  const f = useCurrentFrame();
-  const pop = interpolate(f, [0, 6], [0, 560], { ...clamp, easing: Easing.out(Easing.back(2)) });
-  const swell = interpolate(f, [length * 0.45, length], [0, 5200], {
-    ...clamp,
-    easing: Easing.in(Easing.cubic),
-  });
-  const s = pop + swell;
-  if (s > 5000) {
-    return <>{children}</>;
-  }
-  const h = (s * 19) / 21;
-  const mask = {
-    WebkitMaskImage: HEART_URL,
-    maskImage: HEART_URL,
-    WebkitMaskSize: `${s}px ${h}px`,
-    maskSize: `${s}px ${h}px`,
-    WebkitMaskRepeat: "no-repeat",
-    maskRepeat: "no-repeat",
-    WebkitMaskPosition: `${cx - s / 2}px ${cy - h * 0.5}px`,
-    maskPosition: `${cx - s / 2}px ${cy - h * 0.5}px`,
-  } as React.CSSProperties;
-  return (
-    <>
-      <div style={{ position: "absolute", inset: 0, ...mask }}>{children}</div>
-      <svg
-        width={s}
-        height={h}
-        viewBox="-10.5 -12.5 21 19"
-        style={{
-          position: "absolute",
-          left: cx - s / 2,
-          top: cy - h * 0.5,
-          overflow: "visible",
-          filter: `drop-shadow(0 0 14px rgb(${PINK_RGB}))`,
-        }}
-      >
-        <path d={HEART} fill="none" stroke="white" strokeWidth={0.45} />
-      </svg>
-    </>
-  );
+const glow = (
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  r: number,
+  rgb: string,
+  alpha: number,
+) => {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r * 4);
+  g.addColorStop(0, `rgb(${rgb} / ${alpha})`);
+  g.addColorStop(0.22, `rgb(${rgb} / ${alpha * 0.5})`);
+  g.addColorStop(1, `rgb(${rgb} / 0)`);
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(x, y, r * 4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = `rgb(255 253 248 / ${alpha})`;
+  ctx.beginPath();
+  ctx.arc(x, y, r * 0.55, 0, Math.PI * 2);
+  ctx.fill();
 };
 
-// ---------- Backgrounds and frames ----------
-
-export const polka = (base: string, dot: string, size = 90): React.CSSProperties => ({
-  backgroundColor: base,
-  backgroundImage: `radial-gradient(${dot} 18%, transparent 19%), radial-gradient(${dot} 18%, transparent 19%)`,
-  backgroundSize: `${size}px ${size}px`,
-  backgroundPosition: `0 0, ${size / 2}px ${size / 2}px`,
-});
-
-// Rays turning slowly behind a scene.
-export const Sunburst: React.FC<{ readonly a: string; readonly b: string; readonly cy?: number }> = ({
-  a,
-  b,
-  cy = 50,
-}) => {
-  const f = useCurrentFrame();
-  return (
-    <div
-      style={{
-        position: "absolute",
-        left: -900,
-        top: -900,
-        width: 2880,
-        height: 3720,
-        background: `repeating-conic-gradient(from ${f * 0.6}deg at 50% ${cy}%, ${a} 0deg 10deg, ${b} 10deg 20deg)`,
-      }}
-    />
-  );
+// A four-point glint: two thin crossed rays.
+const glint = (ctx: CanvasRenderingContext2D, x: number, y: number, size: number, alpha: number) => {
+  ctx.lineWidth = 1.4;
+  for (const [dx, dy] of [
+    [1, 0],
+    [0, 1],
+  ]) {
+    const g = ctx.createLinearGradient(x - dx * size, y - dy * size, x + dx * size, y + dy * size);
+    g.addColorStop(0, "rgb(255 255 255 / 0)");
+    g.addColorStop(0.5, `rgb(255 255 255 / ${alpha})`);
+    g.addColorStop(1, "rgb(255 255 255 / 0)");
+    ctx.strokeStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(x - dx * size, y - dy * size);
+    ctx.lineTo(x + dx * size, y + dy * size);
+    ctx.stroke();
+  }
 };
 
-// A ring of carousel bulbs around the frame, chasing on eighth notes.
-export const BulbFrame: React.FC<{ readonly beatFrames: number; readonly inset?: number }> = ({
-  beatFrames,
-  inset = 34,
-}) => {
+const SPARK = ["255 246 222", "255 214 140", "255 170 214", "200 226 255"];
+
+// A comet of glitter that flies through `stops` from local frame `from` for
+// `length` frames. It leaves a bright ribbon behind its head and sheds sparks
+// that drift, fall, twinkle and go out.
+export const GlitterTrail: React.FC<{
+  readonly stops: readonly Point[];
+  readonly from: number;
+  readonly length: number;
+  readonly seed: string;
+  readonly rate?: number;
+}> = ({ stops, from, length, seed, rate = 7 }) => {
+  const track = React.useMemo(() => makeTrack(smoothThrough(stops, 24).points), [stops]);
+  const ease = Easing.inOut(Easing.sin);
+  const draw = React.useCallback(
+    (ctx: CanvasRenderingContext2D, frame: number) => {
+      const t = frame - from;
+      if (t < 0) {
+        return;
+      }
+      ctx.globalCompositeOperation = "lighter";
+      const head = Math.min(t, length);
+      const sparks = Math.floor(head * rate);
+      for (let i = 0; i < sparks; i++) {
+        const born = i / rate;
+        const age = t - born;
+        const life = 14 + random(`${seed}-l-${i}`) * 26;
+        if (age > life) {
+          continue;
+        }
+        const p = track.at(ease(born / length));
+        const a = random(`${seed}-a-${i}`) * Math.PI * 2;
+        const v = 0.5 + random(`${seed}-v-${i}`) * 2.8;
+        const x = p.x + Math.cos(a) * v * age + Math.sin(age * 0.3 + i) * 3;
+        const y = p.y + Math.sin(a) * v * age * 0.7 + 0.05 * age * age;
+        const k = 1 - age / life;
+        const tw = 0.55 + 0.45 * Math.sin(age * (0.7 + random(`${seed}-f-${i}`)) + i);
+        const r = 1.5 + random(`${seed}-r-${i}`) * 3.2;
+        glow(ctx, x, y, r * (0.5 + 0.5 * k), SPARK[i % SPARK.length], k * tw);
+        if (r > 3.1 && k > 0.35) {
+          glint(ctx, x, y, r * 7 * k, k * tw);
+        }
+      }
+      if (t > length + 3) {
+        ctx.globalCompositeOperation = "source-over";
+        return;
+      }
+      const h = ease(head / length);
+      for (let j = 0; j < 40; j++) {
+        const q = h - j * 0.004;
+        if (q < 0) {
+          break;
+        }
+        const p = track.at(q);
+        glow(ctx, p.x, p.y, 6.5 * (1 - j / 40), "255 226 170", 0.6 * (1 - j / 40));
+      }
+      const p = track.at(h);
+      glow(ctx, p.x, p.y, 10, "255 244 220", 1);
+      glint(ctx, p.x, p.y, 90, 0.9);
+      ctx.globalCompositeOperation = "source-over";
+    },
+    [ease, from, length, rate, seed, track],
+  );
+  return <CanvasLayer width={1080} height={1920} draw={draw} />;
+};
+
+// Shafts of light from (x, y), turning very slowly, as through a window or
+// trees in the morning.
+export const GodRays: React.FC<{
+  readonly x: number;
+  readonly y: number;
+  readonly seed: string;
+  readonly rgb?: string;
+  readonly strength?: number;
+}> = ({ x, y, seed, rgb = "255 236 200", strength = 1 }) => {
   const f = useCurrentFrame();
-  const phase = Math.floor(f / (beatFrames / 2)) % 2;
-  const bulbs: { x: number; y: number }[] = [];
-  const w = 1080 - inset * 2;
-  const h = 1920 - inset * 2;
-  const step = 62;
-  for (let x = 0; x <= w; x += step) {
-    bulbs.push({ x: inset + x, y: inset }, { x: inset + x, y: inset + h });
-  }
-  for (let y = step; y < h; y += step) {
-    bulbs.push({ x: inset, y: inset + y }, { x: inset + w, y: inset + y });
+  const stops: string[] = [];
+  let angle = 0;
+  let i = 0;
+  while (angle < 360) {
+    const gap = 3 + random(`${seed}-g-${i}`) * 9;
+    const width = 1.5 + random(`${seed}-w-${i}`) * 5;
+    const a = (0.08 + random(`${seed}-a-${i}`) * 0.22) * strength;
+    stops.push(`rgb(${rgb} / 0) ${angle}deg`, `rgb(${rgb} / ${a.toFixed(3)}) ${angle + width / 2}deg`, `rgb(${rgb} / 0) ${angle + width}deg`);
+    angle += width + gap;
+    i++;
   }
   return (
-    <>
+    <AbsoluteFill style={{ mixBlendMode: "screen", pointerEvents: "none" }}>
       <div
         style={{
           position: "absolute",
-          inset: inset - 16,
-          border: "32px solid #E9B949",
-          borderRadius: 40,
-          boxShadow: "inset 0 0 40px rgb(0 0 0 / 0.45), 0 0 0 6px #FFF1C9",
+          inset: 0,
+          background: `conic-gradient(from ${f * 0.08}deg at ${x}px ${y}px, ${stops.join(", ")})`,
+          WebkitMaskImage: `radial-gradient(circle at ${x}px ${y}px, black 0%, rgb(0 0 0 / 0.6) 35%, transparent 80%)`,
+          maskImage: `radial-gradient(circle at ${x}px ${y}px, black 0%, rgb(0 0 0 / 0.6) 35%, transparent 80%)`,
+          filter: "blur(5px)",
         }}
       />
-      {bulbs.map((p, i) => {
-        const on = (i + phase) % 2 === 0;
-        return (
-          <div
-            key={i}
-            style={{
-              position: "absolute",
-              left: p.x - 11,
-              top: p.y - 11,
-              width: 22,
-              height: 22,
-              borderRadius: "50%",
-              backgroundColor: on ? "#FFF6D0" : "#B98A2C",
-              boxShadow: on ? "0 0 12px 4px rgb(255 230 150 / 0.95), 0 0 30px 8px rgb(255 190 80 / 0.6)" : "none",
-            }}
-          />
-        );
-      })}
-    </>
-  );
-};
-
-// A neon outline that throbs on every beat.
-export const NeonFrame: React.FC<{
-  readonly rgb: string;
-  readonly hits: readonly number[];
-  readonly style: React.CSSProperties;
-}> = ({ rgb, hits, style }) => {
-  const f = useCurrentFrame();
-  const k = bump(f, hits, 1.2, 10);
-  return (
-    <div
-      style={{
-        position: "absolute",
-        border: "10px solid rgb(255 250 252)",
-        boxShadow: neon(rgb, k),
-        textShadow: "none",
-        ...style,
-      }}
-    />
+      <div
+        style={{
+          position: "absolute",
+          left: x - 500,
+          top: y - 500,
+          width: 1000,
+          height: 1000,
+          borderRadius: "50%",
+          background: `radial-gradient(circle, rgb(${rgb} / ${0.5 * strength}) 0%, transparent 65%)`,
+        }}
+      />
+    </AbsoluteFill>
   );
 };

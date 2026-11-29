@@ -1,90 +1,103 @@
-import { stagger } from "animejs";
 import React from "react";
-import { AbsoluteFill, Sequence, useCurrentFrame } from "remotion";
-import { all, one, useAnimeTimeline } from "../../lib/anime";
+import { AbsoluteFill, Easing, Img, interpolate, Sequence, useCurrentFrame } from "remotion";
 import { Chapter, Cut, useAt, useLocal } from "../kit/Cut";
-import {
-  Bubbles,
-  Fireworks,
-  HEART,
-  Lanterns,
-  Polaroid,
-  Shape,
-  STAR4,
-  Twinkles,
-  WordSticker,
-} from "../kit/Decor";
-import { BulbFrame, HeartIris, Shots, polka } from "../kit/Fx";
-import { StationSign } from "../kit/Line";
+import { Fireworks, Lanterns } from "../kit/Decor";
+import { Bokeh, LightLeak } from "../kit/Finish";
+import { Shots } from "../kit/Fx";
 import { Photo } from "../kit/Photo";
-import { BEAT_FRAMES, CHAPTERS, ms } from "../timeline";
-import { BLUSH, PINK, SOFT_PINK } from "../theme";
+import { PlaceTitle } from "../kit/Title";
+import { photo } from "../media";
+import { BEAT_FRAMES, CHAPTERS } from "../timeline";
 
-// ---------- FR02 DisneySea by day: film beats 16-32 ----------
+const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 
-// Three polaroids slap onto a polka-dot board, one per beat, then a sticker.
-const Board: React.FC = () => {
+// ---------- DisneySea by day: film beats 16-32 ----------
+
+// Three photos hang in depth over a soft copy of one of them. Each arrives
+// out of the distance on its beat and takes the focus, while the others
+// fall back out of focus, the way a lens racks between subjects.
+const CARDS = [
+  { page: 20, x: 70, y: 180, w: 520, z: -220, ry: 14, rz: -4, pos: "center 30%" },
+  { page: 72, x: 480, y: 560, w: 540, z: 0, ry: -12, rz: 3, pos: "center 35%" },
+  { page: 66, x: 70, y: 1060, w: 500, z: -120, ry: 10, rz: -2, pos: "center 30%" },
+];
+
+const Gallery: React.FC = () => {
+  const f = useCurrentFrame();
   const local = useLocal();
-  const root = useAnimeTimeline((tl, el) => {
-    all(el, ".pol").forEach((p, i) => {
-      const r = Number(p.dataset.r);
-      tl.add(
-        p,
-        { scale: [0, 1], rotate: [r - 28, r], duration: 380, ease: "outBack(2.2)" },
-        ms(local(20 + i)),
-      );
-    });
-    tl.add(
-      one(el, ".wink"),
-      { scale: [0, 1.4, 0], rotate: [0, 180], duration: 520, ease: "outQuad" },
-      ms(local(21.3)),
-    );
-    tl.add(
-      one(el, ".kawaii"),
-      { scale: [0, 1], rotate: [-40, 8], duration: 360, ease: "outBack(3)" },
-      ms(local(22.5)),
-    );
-    tl.add(
-      all(el, ".heart"),
-      { scale: [0, 1], duration: 300, ease: "outBack(3)", delay: stagger(60) },
-      ms(local(22.5)) + 80,
-    );
-  });
-  const pols = [
-    { page: 20, left: 46, top: 230, r: -8, caption: "ears on" },
-    { page: 72, left: 500, top: 600, r: 7, caption: "wink" },
-    { page: 66, left: 70, top: 1090, r: -4, caption: "sea day" },
-  ];
+  const hits = [20, 21, 22].map(local);
+  const focus = hits.reduce((acc, h, i) => (f >= h ? i : acc), 0);
+  const sinceFocus = f - hits[focus];
+  const dolly = interpolate(f, [0, local(23)], [0, 140], clamp);
   return (
-    <AbsoluteFill ref={root} style={polka(SOFT_PINK, "rgb(255 255 255 / 0.8)", 84)}>
-      {pols.map((p) => (
-        <div key={p.page} className="pol" data-r={p.r} style={{ position: "absolute", left: p.left, top: p.top, transform: `scale(0) rotate(${p.r - 28}deg)` }}>
-          <Polaroid page={p.page} width={540} caption={p.caption} style={{ position: "relative" }} />
-        </div>
-      ))}
-      <Shape className="wink" d={STAR4} size={120} color="white" style={{ left: 690, top: 760, transform: "scale(0)", filter: "drop-shadow(0 0 12px #FFF3A0)" }} />
-      <WordSticker className="kawaii" text="かわいい" size={92} style={{ left: 560, top: 1420, transform: "scale(0) rotate(-40deg)" }} />
-      {[
-        [930, 1330, 90],
-        [610, 1590, 64],
-        [960, 1600, 50],
-      ].map(([x, y, s], i) => (
-        <Shape key={i} className="heart" d={HEART} size={s} color={PINK} style={{ left: x, top: y, transform: "scale(0)", filter: "drop-shadow(0 6px 10px rgb(120 0 60 / 0.3))" }} />
-      ))}
+    <AbsoluteFill style={{ backgroundColor: "#2A1A2E", overflow: "hidden" }}>
+      <Img
+        src={photo(72)}
+        style={{
+          position: "absolute",
+          inset: -80,
+          width: 1240,
+          height: 2080,
+          objectFit: "cover",
+          filter: "blur(34px) brightness(0.62) saturate(1.25)",
+        }}
+      />
+      <Bokeh seed="gallery" count={16} opacity={0.45} colors={["255 214 170", "255 170 210", "255 240 200"]} />
+      <AbsoluteFill style={{ perspective: 1600, perspectiveOrigin: "540px 900px" }}>
+        <AbsoluteFill style={{ transformStyle: "preserve-3d", transform: `translateZ(${dolly}px)` }}>
+          {CARDS.map((c, i) => {
+            const t = f - hits[i];
+            if (t < 0) {
+              return null;
+            }
+            const k = interpolate(t, [0, 12], [0, 1], { ...clamp, easing: Easing.out(Easing.back(1.1)) });
+            const z = -1700 + (c.z + 1700) * k;
+            const ry = c.ry + 34 * (1 - k) + Math.sin(f * 0.03 + i * 2) * 3;
+            const dy = Math.sin(f * 0.045 + i * 1.7) * 12;
+            const focused = i === focus;
+            const rack = interpolate(sinceFocus, [0, 7], [0, 1], { ...clamp, easing: Easing.inOut(Easing.quad) });
+            const blur = focused ? 0 : i === focus - 1 ? 9 * rack : 9;
+            const lift = focused ? 1 + 0.05 * rack : 1;
+            return (
+              <div
+                key={c.page}
+                style={{
+                  position: "absolute",
+                  left: c.x,
+                  top: c.y,
+                  width: c.w,
+                  height: (c.w * 4) / 3,
+                  borderRadius: 26,
+                  overflow: "hidden",
+                  opacity: interpolate(t, [0, 4], [0, 1], clamp),
+                  transform: `translate3d(0px, ${dy}px, ${z}px) rotateY(${ry}deg) rotateZ(${c.rz}deg) scale(${lift})`,
+                  boxShadow: "0 50px 90px rgb(20 0 30 / 0.5), 0 0 0 2px rgb(255 255 255 / 0.55)",
+                  filter: `blur(${blur.toFixed(2)}px) brightness(${focused ? 1 : 0.82})`,
+                }}
+              >
+                <Img src={photo(c.page)} style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: c.pos }} />
+                <div style={{ position: "absolute", inset: 0, background: "linear-gradient(150deg, rgb(255 255 255 / 0.22) 0%, transparent 38%)" }} />
+              </div>
+            );
+          })}
+        </AbsoluteFill>
+      </AbsoluteFill>
     </AbsoluteFill>
   );
 };
 
-// The carousel: her on the horse, bobbing, inside a frame of chasing bulbs.
+// The carousel: her on the horse rising and falling with the beat, in warm
+// fairground light.
 const Carousel: React.FC = () => {
   const f = useCurrentFrame();
-  const bob = Math.sin((f / BEAT_FRAMES) * Math.PI) * 26;
+  const bob = Math.sin((f / BEAT_FRAMES) * Math.PI) * 22;
   return (
     <AbsoluteFill style={{ backgroundColor: "#3A1F14" }}>
-      <AbsoluteFill style={{ transform: `translateY(${bob}px)` }}>
-        <Photo page={68} enter="flip" pos="center 45%" zoom={[1.1, 1.16]} />
+      <AbsoluteFill style={{ transform: `translateY(${bob}px) scale(1.06)` }}>
+        <Photo page={68} enter="punch" pos="center 45%" zoom={[1.08, 1.16]} />
       </AbsoluteFill>
-      <BulbFrame beatFrames={BEAT_FRAMES} />
+      <Bokeh seed="carousel" count={20} opacity={0.6} colors={["255 214 140", "255 180 90", "255 236 190"]} />
+      <LightLeak at={4} length={26} hue="gold" from="right" />
     </AbsoluteFill>
   );
 };
@@ -93,21 +106,18 @@ const DisneyDayShots: React.FC = () => {
   const at = useAt();
   return (
     <>
-      <Cut from={16} to={18} name="Heart iris">
-        <AbsoluteFill style={polka(BLUSH, "rgb(255 62 158 / 0.18)", 70)}>
-          <Twinkles seed="iris" count={20} color={PINK} />
-        </AbsoluteFill>
-        <HeartIris cy={915} length={22}>
-          <Photo page={21} pos="center 40%" zoom={[1.16, 1.04]}>
-            <Twinkles seed="globe" count={12} color="#FFF3B0" area={[500, 300, 500, 700]} />
-          </Photo>
-        </HeartIris>
-      </Cut>
-      <Cut from={18} to={20} name="Mickey window">
-        <Photo page={10} enter="flip" pos="center 40%" />
-      </Cut>
-      <Cut from={20} to={23} name="Polaroid board">
-        <Board />
+      <Shots
+        shots={[
+          [16, 18, 21, "bloom", "center 40%", [1.12, 1.03]],
+          [18, 20, 10, "flip", "center 40%"],
+        ]}
+      >
+        {(shot) =>
+          shot[2] === 21 ? <Bokeh seed="sea" count={10} opacity={0.35} colors={["255 236 180", "255 200 225"]} /> : null
+        }
+      </Shots>
+      <Cut from={20} to={23} name="Gallery">
+        <Gallery />
       </Cut>
       <Shots
         shots={[
@@ -125,70 +135,64 @@ const DisneyDayShots: React.FC = () => {
           [30, 31, 20, "punch", "center 30%", [1.12, 1.2]],
           [31, 32, 72, "punch", "center 30%", [1.12, 1.2]],
         ]}
-      >
-        {(shot) =>
-          shot[0] >= 30 ? <Twinkles seed={`end-${shot[2]}`} count={10} color="#FFF3B0" /> : null
-        }
-      </Shots>
-      <Sequence from={at(16.5)} durationInFrames={at(19.5) - at(16.5) + 12} name="Station FR02">
-        <StationSign index={1} hold={at(19.5) - at(16.5)} />
+      />
+      <Sequence from={at(16.5)} durationInFrames={at(19.5) - at(16.5) + 12} name="Title: DisneySea">
+        <PlaceTitle index={1} hold={at(19.5) - at(16.5)} />
       </Sequence>
     </>
   );
 };
 
 export const DisneyDayChapter: React.FC = () => (
-  <Chapter name="FR02 DisneySea by day" from={CHAPTERS.disneyDay[0]} to={CHAPTERS.disneyDay[1]}>
+  <Chapter name="DisneySea by day" from={CHAPTERS.disneyDay[0]} to={CHAPTERS.disneyDay[1]}>
     <DisneyDayShots />
   </Chapter>
 );
 
-// ---------- FR03 DisneySea after dark: film beats 32-44 ----------
+// ---------- DisneySea after dark: film beats 32-44 ----------
 
 const DisneyNightShots: React.FC = () => {
   const at = useAt();
   const shows = [
-    { x: 300, y: 520, at: at(33), rgb: "255 120 200", count: 46 },
-    { x: 780, y: 420, at: at(35), rgb: "255 214 120", count: 52 },
-    { x: 540, y: 560, at: at(42), rgb: "255 62 158", count: 64, heart: true, radius: 300 },
-    { x: 250, y: 420, at: at(43), rgb: "140 220 255", count: 50 },
-    { x: 830, y: 480, at: at(43.5), rgb: "255 240 170", count: 50 },
+    { x: 300, y: 520, at: at(33), rgb: "255 150 210", count: 54 },
+    { x: 780, y: 420, at: at(35), rgb: "255 214 120", count: 60 },
+    { x: 540, y: 520, at: at(42), rgb: "255 236 200", count: 80, radius: 320 },
+    { x: 250, y: 420, at: at(43), rgb: "150 210 255", count: 56 },
+    { x: 830, y: 480, at: at(43.5), rgb: "255 190 120", count: 56 },
   ];
   return (
     <>
-      <Cut from={32} to={34} name="Arabian night">
-        <Photo page={77} enter="dark" pos="center 50%">
-          <Twinkles seed="night" count={22} color="#FFF6C8" area={[0, 160, 1080, 700]} />
-        </Photo>
-      </Cut>
-      <Cut from={34} to={36} name="Lantern night">
-        <Photo page={56} enter="whipUp" pos="center 40%">
-          <Lanterns count={18} seed="tangled" />
-        </Photo>
-      </Cut>
-      <Shots shots={[[36, 38, 83, "punch", "center 45%"]]} />
-      <Cut from={38} to={40} name="Lagoon">
-        <Photo page={89} enter="zoomIn" pos="center 50%">
-          <Bubbles seed="lagoon" count={26} />
-        </Photo>
-      </Cut>
       <Shots
         shots={[
+          [32, 34, 77, "dark", "center 50%"],
+          [34, 36, 56, "whipUp", "center 40%"],
+          [36, 38, 83, "punch", "center 45%"],
+          [38, 40, 89, "zoomIn", "center 50%"],
           [40, 41, 92, "whipL", "center 45%"],
           [41, 42, 80, "whipR", "center 50%"],
           [42, 44, 94, "punch", "center 55%", [1.04, 1.16]],
         ]}
-      />
+      >
+        {(shot) =>
+          shot[2] === 77 ? (
+            <Bokeh seed="arabian" count={14} opacity={0.45} colors={["255 214 140", "140 180 255"]} />
+          ) : shot[2] === 56 ? (
+            <Lanterns count={12} seed="tangled" />
+          ) : shot[2] === 89 ? (
+            <Bokeh seed="lagoon" count={16} opacity={0.5} colors={["140 220 255", "200 170 255"]} />
+          ) : null
+        }
+      </Shots>
       <Fireworks shows={shows} />
-      <Sequence from={at(32.5)} durationInFrames={at(35.5) - at(32.5) + 12} name="Station FR03">
-        <StationSign index={2} hold={at(35.5) - at(32.5)} />
+      <Sequence from={at(32.5)} durationInFrames={at(35.5) - at(32.5) + 12} name="Title: after dark">
+        <PlaceTitle index={2} hold={at(35.5) - at(32.5)} />
       </Sequence>
     </>
   );
 };
 
 export const DisneyNightChapter: React.FC = () => (
-  <Chapter name="FR03 DisneySea after dark" from={CHAPTERS.disneyNight[0]} to={CHAPTERS.disneyNight[1]}>
+  <Chapter name="DisneySea after dark" from={CHAPTERS.disneyNight[0]} to={CHAPTERS.disneyNight[1]}>
     <DisneyNightShots />
   </Chapter>
 );

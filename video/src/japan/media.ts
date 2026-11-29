@@ -1,13 +1,12 @@
 import kimono from "./clips/kimono.mp4";
 import shibuya from "./clips/shibuya.mp4";
-import boing from "./audio/boing.wav";
 import crosswalk from "./audio/crosswalk.wav";
+import flaps from "./audio/flaps.wav";
 import music from "./audio/electric-love-edit.mp3";
 import furin from "./audio/furin.wav";
 import glitch from "./audio/glitch.wav";
 import musicBox from "./audio/music-box.wav";
 import plane from "./audio/plane.wav";
-import popper from "./audio/popper.wav";
 import shipHorn from "./audio/ship-horn.wav";
 import street from "./audio/shibuya-ambience.wav";
 import taiko from "./audio/taiko.wav";
@@ -19,7 +18,6 @@ import fireworkFar from "../audio/firework-far.mp3";
 import flip from "../audio/flip.wav";
 import impact from "../audio/impact.mp3";
 import paper from "../audio/paper.wav";
-import pop from "../audio/pop.mp3";
 import riser from "../audio/riser.mp3";
 import shutter from "../audio/shutter.wav";
 import sparkle from "../audio/sparkle.mp3";
@@ -32,11 +30,11 @@ export const CLIPS = { kimono, shibuya };
 export const MUSIC = music;
 
 export const SFX = {
-  boing,
   chime,
   crosswalk,
   firework,
   fireworkFar,
+  flaps,
   flip,
   furin,
   gate,
@@ -45,8 +43,6 @@ export const SFX = {
   musicBox,
   paper,
   plane,
-  pop,
-  popper,
   riser,
   shipHorn,
   shutter,

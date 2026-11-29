@@ -5,7 +5,7 @@ import { beat } from "../timeline";
 // A chapter knows the film beat it starts on, so everything inside it can be
 // placed by film beat and still run on the chapter's own clock.
 const ChapterContext = createContext({ base: 0, pre: 0 });
-const CutContext = createContext({ duration: 1, start: 0 });
+const CutContext = createContext({ duration: 1, start: 0, tail: 0 });
 
 export const Chapter: React.FC<{
   readonly name: string;
@@ -56,7 +56,7 @@ export const Cut: React.FC<{
   const duration = at(to) - at(from) + tail;
   return (
     <Sequence name={name} from={at(from)} durationInFrames={duration}>
-      <CutContext.Provider value={{ duration, start: at(from) }}>
+      <CutContext.Provider value={{ duration, start: at(from), tail }}>
         <AbsoluteFill style={{ overflow: "hidden" }}>{children}</AbsoluteFill>
       </CutContext.Provider>
     </Sequence>

@@ -47,24 +47,16 @@ import p291 from "./photos/291.webp";
 import p297 from "./photos/297.webp";
 import p300 from "./photos/300.webp";
 import p304 from "./photos/304.webp";
-import p316 from "./photos/316.webp";
-import p333 from "./photos/333.webp";
 import p341 from "./photos/341.webp";
 import p343 from "./photos/343.webp";
 import p345 from "./photos/345.webp";
 import p369 from "./photos/369.webp";
 import p381 from "./photos/381.webp";
 import p385 from "./photos/385.webp";
-import p386 from "./photos/386.webp";
-import p394 from "./photos/394.webp";
 import p397 from "./photos/397.webp";
-import p404 from "./photos/404.webp";
-import p418 from "./photos/418.webp";
 import p421 from "./photos/421.webp";
-import p422 from "./photos/422.webp";
 import p431 from "./photos/431.webp";
 import p433 from "./photos/433.webp";
-import p442 from "./photos/442.webp";
 
 // A photo by its page in FRAELA_JAPAN_By_Outfit.pdf.
 export const PHOTOS: Record<number, string> = {
@@ -116,22 +108,14 @@ export const PHOTOS: Record<number, string> = {
   297: p297,
   300: p300,
   304: p304,
-  316: p316,
-  333: p333,
   341: p341,
   343: p343,
   345: p345,
   369: p369,
   381: p381,
   385: p385,
-  386: p386,
-  394: p394,
   397: p397,
-  404: p404,
-  418: p418,
   421: p421,
-  422: p422,
   431: p431,
   433: p433,
-  442: p442,
 };

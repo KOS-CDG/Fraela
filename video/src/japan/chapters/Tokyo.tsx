@@ -4,15 +4,15 @@ import { AbsoluteFill, Easing, Img, interpolate, Sequence, useCurrentFrame } fro
 import { Chapter, Cut, useAt, useLocal } from "../kit/Cut";
 import { NeonText } from "../kit/Decor";
 import { Shots, bump, useBeats } from "../kit/Fx";
-import { StationSign } from "../kit/Line";
 import { Flash, RgbSplit, glitchAmount } from "../kit/Photo";
+import { PlaceTitle } from "../kit/Title";
 import { CLIPS, photo } from "../media";
 import { CHAPTERS } from "../timeline";
-import { PINK_RGB } from "../theme";
+import { MINCHO, PINK_RGB } from "../theme";
 
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 
-// ---------- FR05 Tokyo: film beats 56-72, the chorus drops ----------
+// ---------- Tokyo: film beats 56-72, the chorus drops ----------
 
 // Dhale's Shibuya clip slams in on the drop, glitching on the off-beats,
 // with neon signs buzzing on around it.
@@ -38,8 +38,8 @@ const Shibuya: React.FC = () => {
           }}
         />
       ) : null}
-      <NeonText text="恋" rgb={PINK_RGB} on={local(57)} size={190} vertical style={{ right: 50, top: 300 }} />
-      <NeonText text="東京" rgb="120 230 255" on={local(59)} size={120} vertical style={{ left: 46, top: 560 }} />
+      <NeonText text="恋" rgb={PINK_RGB} on={local(57)} size={190} vertical font={MINCHO} style={{ right: 50, top: 300 }} />
+      <NeonText text="渋谷" rgb="120 230 255" on={local(59)} size={120} vertical font={MINCHO} style={{ left: 46, top: 560 }} />
       <Flash at={0} length={10} strength={1} />
     </AbsoluteFill>
   );
@@ -148,15 +148,15 @@ const TokyoShots: React.FC = () => {
           [71, 72, 241, "zoomIn", "center 50%"],
         ]}
       />
-      <Sequence from={at(57)} durationInFrames={at(60) - at(57) + 12} name="Station FR05">
-        <StationSign index={4} hold={at(60) - at(57)} />
+      <Sequence from={at(57)} durationInFrames={at(60) - at(57) + 12} name="Title: Tokyo">
+        <PlaceTitle index={4} hold={at(60) - at(57)} />
       </Sequence>
     </>
   );
 };
 
 export const TokyoChapter: React.FC = () => (
-  <Chapter name="FR05 Tokyo" from={CHAPTERS.tokyo[0]} to={CHAPTERS.tokyo[1]}>
+  <Chapter name="Tokyo" from={CHAPTERS.tokyo[0]} to={CHAPTERS.tokyo[1]}>
     <TokyoShots />
   </Chapter>
 );

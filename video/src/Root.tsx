@@ -1,6 +1,8 @@
 import React from "react";
 import { Composition, Folder, Sequence } from "remotion";
 import { FilmMusic, Fraela2026 } from "./Fraela2026";
+import { FraelaJapan } from "./japan/FraelaJapan";
+import * as Japan from "./japan/timeline";
 import "./lib/fonts";
 import { Fire } from "./scenes/Fire";
 import { Finale } from "./scenes/Finale";
@@ -63,6 +65,14 @@ export const RemotionRoot: React.FC = () => {
         component={Fraela2026}
         durationInFrames={FILM_FRAMES}
         {...size}
+      />
+      <Composition
+        id="FraelaJapan"
+        component={FraelaJapan}
+        durationInFrames={Japan.FILM_FRAMES}
+        width={Japan.WIDTH}
+        height={Japan.HEIGHT}
+        fps={Japan.FPS}
       />
     </>
   );

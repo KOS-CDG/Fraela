@@ -154,6 +154,22 @@ test('each chapter ends with its selected archive memory and deep link', async (
   await expect(memory).toBeVisible()
 })
 
+test.describe('on a high-density screen', () => {
+  test.use({ deviceScaleFactor: 2 })
+
+  test('memory photos load the full archive preview', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.goto('/2026/')
+    for (const chapter of content.chapters) {
+      const item = archive.find(({ id }) => id === memoryIds[chapter.id])
+      const thumbnail = page.getByRole('region', { name: chapter.title, exact: true }).getByRole('img', { name: chapter.memory.alt })
+      await thumbnail.scrollIntoViewIfNeeded()
+      await expect.poll(() => thumbnail.evaluate((image) => image.currentSrc)).toContain(`/media/creativity/${item.preview}`)
+      await expect.poll(() => thumbnail.evaluate((image) => image.complete && image.naturalWidth > 0)).toBe(true)
+    }
+  })
+})
+
 test.describe('phone memories', () => {
   const { defaultBrowserType, ...phone } = devices['iPhone 13']
   test.use(phone)

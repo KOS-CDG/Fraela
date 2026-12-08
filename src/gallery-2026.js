@@ -152,6 +152,8 @@ function renderMemory(chapter) {
     button.setAttribute('aria-haspopup', 'dialog')
     const image = element('img')
     image.src = item ? ARCHIVE_MEDIA + item.thumb : src
+    // Archive thumbnails are a third of the preview's size, so high-density screens get the preview.
+    if (item) image.srcset = `${ARCHIVE_MEDIA + item.thumb} 1x, ${src} 3x`
     image.alt = memory.alt
     image.loading = 'lazy'
     image.decoding = 'async'
